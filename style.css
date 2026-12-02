@@ -48,6 +48,10 @@ body.hide-cursor, body.hide-cursor * { cursor: none !important; }
 .talk-title { text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .talk-title h1 { font-size: 680px; line-height: .95; margin: 0; letter-spacing: -6px; }
 .talk-title .sub { font-size: 230px; margin: 50px 0 0; color: var(--ink); font-weight: 600; letter-spacing: -3px; }
+.talk-title h1[contenteditable="true"], .talk-title .sub[contenteditable="true"],
+.talk-title h1[contenteditable="plaintext-only"], .talk-title .sub[contenteditable="plaintext-only"] {
+  outline: 12px dashed rgba(0,0,0,.25); outline-offset: 30px; cursor: text;
+}
 
 .orgs { display: flex; align-items: center; justify-content: center; gap: 130px; }
 

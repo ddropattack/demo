@@ -63,6 +63,47 @@
   place(title, { x: MARGIN, y: 120, w: WORLD_W - 2 * MARGIN, h: TITLE_H - 200 });
   world.append(title);
 
+  // double-click the title or subtitle to retype it (e.g. per venue); kept in this browser's localStorage only.
+  // Enter saves, Esc cancels, saving it empty restores the default.
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} },
+  };
+  [[title.querySelector('h1'), 'title'], [title.querySelector('.sub'), 'subtitle']].forEach(([node, key]) => {
+    const sk = 'talk.' + key, def = node.innerHTML;
+    const saved = store.get(sk);
+    if (saved != null) node.textContent = saved;
+    let before = null;
+    node.title = 'Double-click to edit';
+    node.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      before = node.textContent;
+      node.contentEditable = 'plaintext-only';
+      if (node.contentEditable !== 'plaintext-only') node.contentEditable = 'true';   // older Firefox
+      node.focus();
+      const r = document.createRange();
+      r.selectNodeContents(node);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    });
+    const finish = save => {
+      if (before == null) return;
+      node.contentEditable = 'false';
+      const text = node.textContent.replace(/\s+/g, ' ').trim();
+      if (!save) node.textContent = before;
+      else if (!text) { node.innerHTML = def; store.set(sk, null); }
+      else { node.textContent = text; store.set(sk, text); }
+      before = null;
+      getSelection().removeAllRanges();
+    };
+    node.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); node.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); node.blur(); }
+    });
+    node.addEventListener('blur', () => finish(true));
+  });
+
   // ---------- islands, panels, transitions; collect tour stops ----------
   const stops = [{ kind: 'overview', rect: { x: 0, y: 0, w: WORLD_W, h: WORLD_H }, pad: 1, hold: OVERVIEW_HOLD }];
   const islands = {};  // paper id -> {el, stop index}
@@ -835,6 +876,7 @@
 
   viewport.addEventListener('click', e => {
     if (e.target.closest('a')) return;   // paper / code links open in a new tab
+    if (e.target.isContentEditable) return;   // editing the title
     touch();
     const dot = e.target.closest('.dots span');
     const hit = e.target.closest('[data-stop]');
@@ -855,12 +897,21 @@
   });
 
   document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable) return;   // leave Ctrl+P, Ctrl+F, ... to the browser
     const k = e.key;
     if (k === 'f' || k === 'F') { toggleFullscreen(); return; }
     if (k === 'p' || k === 'P') { togglePause(); return; }
     if (k === 'v' || k === 'V') {
-      const p = stops[cur].panel;
-      if (p && p.def.demo) openDemo(p.def, p.paper);
+      // anywhere inside a paper (its island, any of its panels or the transition into it): that paper's demo
+      const s = stops[cur], panel = s.panel;
+      if (panel && panel.def.demo && !panel.set) { openDemo(panel.def, panel.paper); return; }
+      if (!s.paper) return;
+      const idx = stops.findIndex(t => t.panel && t.paper === s.paper && t.panel.def.demo);
+      if (idx < 0) return;
+      touch();
+      if (idx !== cur) go(idx);
+      if (stops[idx].panel.set) setSet(stops[idx].panel, 0);
+      openDemo(stops[idx].panel.def, s.paper);
       return;
     }
     touch();
